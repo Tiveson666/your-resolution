@@ -1,5 +1,5 @@
 export const DATABASE_NAME = 'your_resolution.db';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const CREATE_TABLES_SQL = `
 CREATE TABLE IF NOT EXISTS resolutions (
@@ -53,4 +53,19 @@ CREATE TABLE IF NOT EXISTS check_ins (
 
 CREATE INDEX IF NOT EXISTS idx_check_ins_resolution_date
   ON check_ins (resolution_id, check_in_date);
+`;
+
+export const CREATE_TIME_CAPSULES_SQL = `
+CREATE TABLE IF NOT EXISTS time_capsules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  unlock_date TEXT NOT NULL,
+  year INTEGER NOT NULL DEFAULT 2027,
+  opened_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_time_capsules_year_unlock
+  ON time_capsules (year, unlock_date);
 `;

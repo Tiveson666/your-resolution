@@ -92,3 +92,22 @@ export interface ResolutionWithDetails {
   milestones: Milestone[];
   checkIns: CheckIn[];
 }
+export interface TimeCapsuleRow {
+  id: number;
+  title: string;
+  message: string;
+  unlock_date: string;
+  year: number;
+  opened_at: number | null;
+  created_at: number;
+}
+
+export interface TimeCapsule {
+  id: number;
+  title: string;
+  message: string;
+  unlockDate: string;
+  year: number;
+  openedAt: number | null;
+  createdAt: number;
+}

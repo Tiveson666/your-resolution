@@ -21,6 +21,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="index" options={{ animation: 'none' }} />
         <Stack.Screen name="review" options={{ animation: 'none' }} />
+        <Stack.Screen name="capsule" options={{ animation: 'none' }} />
         <Stack.Screen
           name="resolution/[id]"
           options={{ animation: 'slide_from_right' }}

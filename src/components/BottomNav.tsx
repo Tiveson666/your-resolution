@@ -10,7 +10,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getThemeColors, Radius, Spacing } from '../constants/theme';
 
-export type BottomNavTab = 'home' | 'review';
+export type BottomNavTab = 'home' | 'review' | 'capsule';
 
 interface BottomNavProps {
   activeTab: BottomNavTab;
@@ -19,12 +19,13 @@ interface BottomNavProps {
 interface TabItem {
   key: BottomNavTab;
   label: string;
-  href: '/' | '/review';
+  href: '/' | '/review' | '/capsule';
 }
 
 const TAB_ITEMS: readonly TabItem[] = [
   { key: 'home', label: 'Home', href: '/' },
   { key: 'review', label: 'Evaluasi', href: '/review' },
+  { key: 'capsule', label: 'Kapsul', href: '/capsule' },
 ];
 
 export function BottomNav({ activeTab }: BottomNavProps) {

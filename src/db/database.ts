@@ -1,5 +1,10 @@
 import * as SQLite from 'expo-sqlite';
-import { CREATE_TABLES_SQL, DATABASE_NAME, SCHEMA_VERSION } from './schema';
+import {
+  CREATE_TABLES_SQL,
+  CREATE_TIME_CAPSULES_SQL,
+  DATABASE_NAME,
+  SCHEMA_VERSION,
+} from './schema';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -16,6 +21,10 @@ async function initDatabase(): Promise<SQLite.SQLiteDatabase> {
 
   if (currentVersion < 1) {
     await db.execAsync(CREATE_TABLES_SQL);
+  }
+
+  if (currentVersion < 2) {
+    await db.execAsync(CREATE_TIME_CAPSULES_SQL);
   }
 
   if (currentVersion < SCHEMA_VERSION) {
