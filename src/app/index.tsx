@@ -17,7 +17,7 @@ import {
   View,
   useColorScheme,
 } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResolutionCard } from '../components/ResolutionCard';
 import {
@@ -489,7 +489,12 @@ export default function HomeScreen() {
               resolution={item}
               colors={colors}
               busy={busyId === item.id}
-              onPress={(selected) => setSelectedResolutionId(selected.id)}
+              onPress={(selected) => {
+              router.push({
+              pathname: '/resolution/[id]',
+              params: { id: String(selected.id) },
+              });
+            }}
               onQuickCheckIn={handleQuickCheckIn}
             />
           )}
