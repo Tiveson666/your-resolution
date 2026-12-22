@@ -18,7 +18,14 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.background },
           animation: 'slide_from_right',
         }}
-      />
+      >
+        <Stack.Screen name="index" options={{ animation: 'none' }} />
+        <Stack.Screen name="review" options={{ animation: 'none' }} />
+        <Stack.Screen
+          name="resolution/[id]"
+          options={{ animation: 'slide_from_right' }}
+        />
+      </Stack>
     </SafeAreaProvider>
   );
 }

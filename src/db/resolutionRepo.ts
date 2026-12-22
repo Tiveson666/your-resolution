@@ -622,3 +622,43 @@ export async function getCheckInStatsInRange(
     totalEntries: row?.total_entries ?? 0,
   };
 }
+export interface CheckInWithResolution extends CheckIn {
+  resolutionTitle: string;
+  resolutionCategory: ResolutionCategory;
+}
+
+interface CheckInWithResolutionRow extends CheckInRow {
+  resolution_title: string;
+  resolution_category: ResolutionCategory;
+}
+
+export async function getCheckInsInDateRange(
+  year: number,
+  startDate: string,
+  endDate: string
+): Promise<CheckInWithResolution[]> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<CheckInWithResolutionRow>(
+    `SELECT
+       c.id,
+       c.resolution_id,
+       c.check_in_date,
+       c.value_delta,
+       c.status,
+       c.note,
+       c.created_at,
+       r.title AS resolution_title,
+       r.category AS resolution_category
+     FROM check_ins c
+     INNER JOIN resolutions r ON r.id = c.resolution_id
+     WHERE r.year = ? AND c.check_in_date BETWEEN ? AND ?
+     ORDER BY c.check_in_date DESC, c.created_at DESC;`,
+    [year, startDate, endDate]
+  );
+
+  return rows.map((row) => ({
+    ...mapCheckIn(row),
+    resolutionTitle: row.resolution_title,
+    resolutionCategory: row.resolution_category,
+  }));
+}

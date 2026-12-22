@@ -1,3 +1,4 @@
+import { BottomNav } from '../components/BottomNav';
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -471,102 +472,105 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView
-      edges={['top', 'bottom']}
+      edges={['top']}
       style={[styles.safeArea, { backgroundColor: colors.background }]}
     >
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-
-      {loading ? (
-        <View style={styles.centerState}>
-          <ActivityIndicator size="small" color={colors.text} />
-        </View>
-      ) : (
-        <FlatList
-          data={filteredResolutions}
-          keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => (
-            <ResolutionCard
-              resolution={item}
-              colors={colors}
-              busy={busyId === item.id}
-              onPress={(selected) => {
-              router.push({
-              pathname: '/resolution/[id]',
-              params: { id: String(selected.id) },
-              });
-            }}
-              onQuickCheckIn={handleQuickCheckIn}
-            />
-          )}
-          ListHeaderComponent={listHeader}
-          ListEmptyComponent={
-            <View
-              style={[
-                styles.emptyCard,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                {selectedCategory === 'ALL'
-                  ? 'Belum ada resolusi 2027'
-                  : `Belum ada di ${CATEGORY_LABELS[selectedCategory]}`}
-              </Text>
-              <Text
-                style={[styles.emptySubtitle, { color: colors.textSecondary }]}
-              >
-                Mulai dari satu target kecil yang paling penting untuk tahun
-                depan.
-              </Text>
-              <Pressable
-                onPress={openAddModal}
+      <View style={styles.content}>
+        {loading ? (
+          <View style={styles.centerState}>
+            <ActivityIndicator size="small" color={colors.text} />
+          </View>
+        ) : (
+          <FlatList
+            data={filteredResolutions}
+            keyExtractor={(item) => String(item.id)}
+            renderItem={({ item }) => (
+              <ResolutionCard
+                resolution={item}
+                colors={colors}
+                busy={busyId === item.id}
+                onPress={(selected) => {
+                  router.push({
+                    pathname: '/resolution/[id]',
+                    params: { id: String(selected.id) },
+                  });
+                }}
+                onQuickCheckIn={handleQuickCheckIn}
+              />
+            )}
+            ListHeaderComponent={listHeader}
+            ListEmptyComponent={
+              <View
                 style={[
-                  styles.emptyButton,
-                  { backgroundColor: colors.accent },
+                  styles.emptyCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
               >
+                <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                  {selectedCategory === 'ALL'
+                    ? 'Belum ada resolusi 2027'
+                    : `Belum ada di ${CATEGORY_LABELS[selectedCategory]}`}
+                </Text>
                 <Text
+                  style={[styles.emptySubtitle, { color: colors.textSecondary }]}
+                >
+                  Mulai dari satu target kecil yang paling penting untuk tahun
+                  depan.
+                </Text>
+                <Pressable
+                  onPress={openAddModal}
                   style={[
-                    styles.emptyButtonText,
-                    { color: colors.accentText },
+                    styles.emptyButton,
+                    { backgroundColor: colors.accent },
                   ]}
                 >
-                  Tambah Resolusi
-                </Text>
-              </Pressable>
-            </View>
-          }
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          contentContainerStyle={styles.listContent}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                void loadResolutions(true);
-              }}
-              tintColor={colors.text}
-            />
-          }
-        />
-      )}
+                  <Text
+                    style={[
+                      styles.emptyButtonText,
+                      { color: colors.accentText },
+                    ]}
+                  >
+                    Tambah Resolusi
+                  </Text>
+                </Pressable>
+              </View>
+            }
+            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            contentContainerStyle={styles.listContent}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  void loadResolutions(true);
+                }}
+                tintColor={colors.text}
+              />
+            }
+          />
+        )}
 
-      {!loading && resolutions.length > 0 ? (
-        <Pressable
-          onPress={openAddModal}
-          accessibilityRole="button"
-          accessibilityLabel="Tambah resolusi baru"
-          style={({ pressed }) => [
-            styles.fab,
-            {
-              backgroundColor: colors.accent,
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <Text style={[styles.fabText, { color: colors.accentText }]}>
-            + Resolusi
-          </Text>
-        </Pressable>
-      ) : null}
+        {!loading && resolutions.length > 0 ? (
+          <Pressable
+            onPress={openAddModal}
+            accessibilityRole="button"
+            accessibilityLabel="Tambah resolusi baru"
+            style={({ pressed }) => [
+              styles.fab,
+              {
+                backgroundColor: colors.accent,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.fabText, { color: colors.accentText }]}>
+              + Resolusi
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <BottomNav activeTab="home" />
+
 
       <Modal
         visible={isAddModalVisible}
@@ -1117,7 +1121,9 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     right: Spacing.md,
-    bottom: Spacing.lg,
+    bottom: Spacing.md,
+    zIndex: 10,
+    elevation: 4,
     paddingHorizontal: 18,
     paddingVertical: 13,
     borderRadius: Radius.pill,
@@ -1265,5 +1271,8 @@ const styles = StyleSheet.create({
   actionButtonText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  content: {
+    flex: 1,
   },
 });
