@@ -1,4 +1,5 @@
 import { BottomNav } from '../components/BottomNav';
+import { refreshResolutionWidget } from '../widgets/updateResolutionWidget';
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,

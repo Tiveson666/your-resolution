@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "your-resolution",
+    "name": "yourRESOLUTION",
     "slug": "your-resolution",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.tiveson.yourresolution",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -24,20 +25,40 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-      "expo-router",
-      [
-        "expo-splash-screen",
+  "expo-router",
+  "expo-sqlite",
+  [
+    "react-native-android-widget",
+    {
+      "widgets": [
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "name": "ResolutionWidget",
+          "label": "yourRESOLUTION",
+          "description": "Pantau hingga 3 resolusi prioritas 2027 di layar utama.",
+          "minWidth": "250dp",
+          "minHeight": "110dp",
+          "targetCellWidth": 4,
+          "targetCellHeight": 2,
+          "updatePeriodMillis": 1800000
         }
-      ],
-      "expo-sqlite"
-    ],
+      ]
+    }
+  ]
+],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "010867f8-8c18-4d8d-94c4-46b67a2a23df"
+      }
+    },
+    "owner": "tiveson666"
   }
 }

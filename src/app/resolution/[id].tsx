@@ -39,6 +39,7 @@ import {
   updateResolution,
   updateResolutionStatus,
 } from '../../db/resolutionRepo';
+import { refreshResolutionWidget } from '../../widgets/updateResolutionWidget';
 import type {
   CheckIn,
   CheckInStatus,

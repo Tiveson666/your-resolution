@@ -23,9 +23,7 @@ async function initDatabase(): Promise<SQLite.SQLiteDatabase> {
     await db.execAsync(CREATE_TABLES_SQL);
   }
 
-  if (currentVersion < 2) {
-    await db.execAsync(CREATE_TIME_CAPSULES_SQL);
-  }
+  await db.execAsync(CREATE_TIME_CAPSULES_SQL);
 
   if (currentVersion < SCHEMA_VERSION) {
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
