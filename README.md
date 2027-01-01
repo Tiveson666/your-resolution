@@ -29,7 +29,7 @@ Aplikasi ini bisa langsung dipasang di HP Android **tanpa Expo Go** atau server 
 2. Buka file APK di HP Android; jika diminta, izinkan **Instal dari sumber tidak dikenal** (*Install unknown apps*) untuk browser/file manager kamu.
 3. Selesai — buka **yourRESOLUTION**, dan opsional tambahkan widget **yourRESOLUTION** ke layar utama.
 
-> **Catatan keamanan:** Karena aplikasi dipasang di luar Google Play Store, Android / Google Play Protect mungkin menampilkan peringatan standar aplikasi dari sumber eksternal. Pilih tetap instal bila kamu mengunduh dari repositori resmi ini.
+> **Catatan keamanan:** Karena aplikasi dipasang di luar Google Play Store, Android / Google Play Protect mungkin menampilkan peringatan standar aplikasi dari sumber eksternal. Pilih tetap instal bila kamu mengunduh dari repositori resmi ini, dan gua ga tertarik sama data yang ada di hp lu pada, jadi ga usah takut.
 
 ---
 
