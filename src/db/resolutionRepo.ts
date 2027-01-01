@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { getDatabase } from './database';
+import { ACTIVE_YEAR } from '../constants/config';
+import { getDatabase, runInTransaction } from './database';
 import type {
   CheckIn,
   CheckInRow,
@@ -13,7 +14,7 @@ import type {
   ResolutionWithDetails,
   TrackerType,
 } from '../types/resolution';
-import { getTodayDateString } from '../utils/date';
+import { getTodayDateString, isValidIsoDate } from '../utils/date';
 
 export interface ResolutionFilter {
   year?: number;
@@ -153,7 +154,7 @@ export async function getResolutions(
 ): Promise<Resolution[]> {
   const db = await getDatabase();
   const conditions: string[] = ['year = ?'];
-  const params: (string | number)[] = [filter.year ?? 2027];
+  const params: (string | number)[] = [filter.year ?? ACTIVE_YEAR];
 
   if (filter.status) {
     conditions.push('status = ?');
@@ -176,7 +177,7 @@ export async function getResolutions(
 }
 
 export async function getPinnedResolutionsForWidget(
-  year = 2027,
+  year = ACTIVE_YEAR,
   limit = 3
 ): Promise<Resolution[]> {
   const db = await getDatabase();
@@ -254,8 +255,8 @@ export async function createResolution(
 
   let createdId = 0;
 
-  await db.withTransactionAsync(async () => {
-    const result = await db.runAsync(
+  await runInTransaction(db, async (txn) => {
+    const result = await txn.runAsync(
       `INSERT INTO resolutions (
         title,
         why_reason,
@@ -280,7 +281,7 @@ export async function createResolution(
         targetValue,
         input.currentValue ?? 0,
         (input.unit ?? '').trim(),
-        input.year ?? 2027,
+        input.year ?? ACTIVE_YEAR,
         input.isPinnedToWidget ? 1 : 0,
         input.sortOrder ?? 0,
         input.targetDateMillis ?? null,
@@ -296,7 +297,7 @@ export async function createResolution(
       if (!milestoneTitle) {
         continue;
       }
-      await db.runAsync(
+      await txn.runAsync(
         `INSERT INTO milestones (
           resolution_id,
           title,
@@ -320,8 +321,8 @@ export async function updateResolution(
   const now = Date.now();
   let updated = false;
 
-  await db.withTransactionAsync(async () => {
-    const existing = await db.getFirstAsync<ResolutionRow>(
+  await runInTransaction(db, async (txn) => {
+    const existing = await txn.getFirstAsync<ResolutionRow>(
       'SELECT * FROM resolutions WHERE id = ? LIMIT 1;',
       [input.id]
     );
@@ -336,6 +337,7 @@ export async function updateResolution(
       throw new Error('Judul resolusi wajib diisi.');
     }
 
+    const nextTrackerType = input.trackerType ?? existing.tracker_type;
     const nextTargetValue =
       input.targetValue !== undefined
         ? input.targetValue
@@ -345,7 +347,7 @@ export async function updateResolution(
         ? input.targetDateMillis
         : existing.target_date_millis;
 
-    await db.runAsync(
+    await txn.runAsync(
       `UPDATE resolutions SET
         title = ?,
         why_reason = ?,
@@ -366,7 +368,7 @@ export async function updateResolution(
           ? input.whyReason.trim()
           : existing.why_reason,
         input.category ?? existing.category,
-        input.trackerType ?? existing.tracker_type,
+        nextTrackerType,
         input.status ?? existing.status,
         nextTargetValue,
         input.currentValue ?? existing.current_value,
@@ -382,6 +384,13 @@ export async function updateResolution(
         input.id,
       ]
     );
+
+    if (
+      nextTrackerType === 'MILESTONE' &&
+      existing.tracker_type !== 'MILESTONE'
+    ) {
+      await syncMilestoneCounts(txn, input.id, now);
+    }
 
     updated = true;
   });
@@ -430,13 +439,13 @@ export async function addMilestone(
   const now = Date.now();
   let milestoneId = 0;
 
-  await db.withTransactionAsync(async () => {
-    const orderRow = await db.getFirstAsync<{ next_order: number }>(
+  await runInTransaction(db, async (txn) => {
+    const orderRow = await txn.getFirstAsync<{ next_order: number }>(
       'SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order FROM milestones WHERE resolution_id = ?;',
       [resolutionId]
     );
 
-    const result = await db.runAsync(
+    const result = await txn.runAsync(
       `INSERT INTO milestones (
         resolution_id,
         title,
@@ -449,7 +458,7 @@ export async function addMilestone(
     );
 
     milestoneId = result.lastInsertRowId;
-    await syncMilestoneCounts(db, resolutionId, now);
+    await syncMilestoneCounts(txn, resolutionId, now);
   });
 
   return milestoneId;
@@ -462,8 +471,8 @@ export async function toggleMilestone(
   const db = await getDatabase();
   const now = Date.now();
 
-  await db.withTransactionAsync(async () => {
-    const existing = await db.getFirstAsync<MilestoneRow>(
+  await runInTransaction(db, async (txn) => {
+    const existing = await txn.getFirstAsync<MilestoneRow>(
       'SELECT * FROM milestones WHERE id = ? LIMIT 1;',
       [milestoneId]
     );
@@ -472,12 +481,12 @@ export async function toggleMilestone(
       return;
     }
 
-    await db.runAsync(
+    await txn.runAsync(
       'UPDATE milestones SET is_completed = ?, completed_at = ? WHERE id = ?;',
       [isCompleted ? 1 : 0, isCompleted ? now : null, milestoneId]
     );
 
-    await syncMilestoneCounts(db, existing.resolution_id, now);
+    await syncMilestoneCounts(txn, existing.resolution_id, now);
   });
 }
 
@@ -485,8 +494,8 @@ export async function deleteMilestone(milestoneId: number): Promise<void> {
   const db = await getDatabase();
   const now = Date.now();
 
-  await db.withTransactionAsync(async () => {
-    const existing = await db.getFirstAsync<MilestoneRow>(
+  await runInTransaction(db, async (txn) => {
+    const existing = await txn.getFirstAsync<MilestoneRow>(
       'SELECT * FROM milestones WHERE id = ? LIMIT 1;',
       [milestoneId]
     );
@@ -495,18 +504,23 @@ export async function deleteMilestone(milestoneId: number): Promise<void> {
       return;
     }
 
-    await db.runAsync('DELETE FROM milestones WHERE id = ?;', [milestoneId]);
-    await syncMilestoneCounts(db, existing.resolution_id, now);
+    await txn.runAsync('DELETE FROM milestones WHERE id = ?;', [milestoneId]);
+    await syncMilestoneCounts(txn, existing.resolution_id, now);
   });
 }
 
 export async function addCheckIn(input: AddCheckInInput): Promise<number> {
+  const checkInDate = (input.checkInDate ?? getTodayDateString()).trim();
+  if (!isValidIsoDate(checkInDate)) {
+    throw new Error('Format tanggal check-in harus YYYY-MM-DD yang valid.');
+  }
+
   const db = await getDatabase();
   const now = Date.now();
   let checkInId = 0;
 
-  await db.withTransactionAsync(async () => {
-    const resolution = await db.getFirstAsync<ResolutionRow>(
+  await runInTransaction(db, async (txn) => {
+    const resolution = await txn.getFirstAsync<ResolutionRow>(
       'SELECT * FROM resolutions WHERE id = ? LIMIT 1;',
       [input.resolutionId]
     );
@@ -518,7 +532,7 @@ export async function addCheckIn(input: AddCheckInInput): Promise<number> {
     const delta =
       input.valueDelta ?? (resolution.tracker_type === 'MILESTONE' ? 0 : 1);
 
-    const result = await db.runAsync(
+    const result = await txn.runAsync(
       `INSERT INTO check_ins (
         resolution_id,
         check_in_date,
@@ -529,7 +543,7 @@ export async function addCheckIn(input: AddCheckInInput): Promise<number> {
       ) VALUES (?, ?, ?, ?, ?, ?);`,
       [
         input.resolutionId,
-        input.checkInDate ?? getTodayDateString(),
+        checkInDate,
         delta,
         input.status ?? 'ON_TRACK',
         (input.note ?? '').trim(),
@@ -541,12 +555,12 @@ export async function addCheckIn(input: AddCheckInInput): Promise<number> {
 
     if (resolution.tracker_type !== 'MILESTONE' && delta !== 0) {
       const nextValue = Math.max(0, resolution.current_value + delta);
-      await db.runAsync(
+      await txn.runAsync(
         'UPDATE resolutions SET current_value = ?, updated_at = ? WHERE id = ?;',
         [nextValue, now, input.resolutionId]
       );
     } else {
-      await db.runAsync(
+      await txn.runAsync(
         'UPDATE resolutions SET updated_at = ? WHERE id = ?;',
         [now, input.resolutionId]
       );
@@ -560,8 +574,8 @@ export async function deleteCheckIn(checkInId: number): Promise<void> {
   const db = await getDatabase();
   const now = Date.now();
 
-  await db.withTransactionAsync(async () => {
-    const existing = await db.getFirstAsync<CheckInRow>(
+  await runInTransaction(db, async (txn) => {
+    const existing = await txn.getFirstAsync<CheckInRow>(
       'SELECT * FROM check_ins WHERE id = ? LIMIT 1;',
       [checkInId]
     );
@@ -570,9 +584,9 @@ export async function deleteCheckIn(checkInId: number): Promise<void> {
       return;
     }
 
-    await db.runAsync('DELETE FROM check_ins WHERE id = ?;', [checkInId]);
+    await txn.runAsync('DELETE FROM check_ins WHERE id = ?;', [checkInId]);
 
-    const resolution = await db.getFirstAsync<ResolutionRow>(
+    const resolution = await txn.getFirstAsync<ResolutionRow>(
       'SELECT * FROM resolutions WHERE id = ? LIMIT 1;',
       [existing.resolution_id]
     );
@@ -583,12 +597,12 @@ export async function deleteCheckIn(checkInId: number): Promise<void> {
 
     if (resolution.tracker_type !== 'MILESTONE' && existing.value_delta !== 0) {
       const nextValue = Math.max(0, resolution.current_value - existing.value_delta);
-      await db.runAsync(
+      await txn.runAsync(
         'UPDATE resolutions SET current_value = ?, updated_at = ? WHERE id = ?;',
         [nextValue, now, existing.resolution_id]
       );
     } else {
-      await db.runAsync(
+      await txn.runAsync(
         'UPDATE resolutions SET updated_at = ? WHERE id = ?;',
         [now, existing.resolution_id]
       );
@@ -661,4 +675,21 @@ export async function getCheckInsInDateRange(
     resolutionTitle: row.resolution_title,
     resolutionCategory: row.resolution_category,
   }));
+}
+
+export async function getCheckInDatesUpTo(
+  year: number,
+  endDate: string
+): Promise<string[]> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{ check_in_date: string }>(
+    `SELECT DISTINCT c.check_in_date
+     FROM check_ins c
+     INNER JOIN resolutions r ON r.id = c.resolution_id
+     WHERE r.year = ? AND c.check_in_date <= ?
+     ORDER BY c.check_in_date ASC;`,
+    [year, endDate]
+  );
+
+  return rows.map((row) => row.check_in_date);
 }

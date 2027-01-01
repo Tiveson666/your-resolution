@@ -1,3 +1,5 @@
+import { ACTIVE_YEAR } from '../constants/config';
+
 export const DATABASE_NAME = 'your_resolution.db';
 export const SCHEMA_VERSION = 2;
 
@@ -12,7 +14,7 @@ CREATE TABLE IF NOT EXISTS resolutions (
   target_value REAL,
   current_value REAL NOT NULL DEFAULT 0,
   unit TEXT NOT NULL DEFAULT '',
-  year INTEGER NOT NULL DEFAULT 2027,
+  year INTEGER NOT NULL DEFAULT ${ACTIVE_YEAR},
   is_pinned_to_widget INTEGER NOT NULL DEFAULT 0 CHECK (is_pinned_to_widget IN (0, 1)),
   sort_order INTEGER NOT NULL DEFAULT 0,
   target_date_millis INTEGER,
@@ -61,7 +63,7 @@ CREATE TABLE IF NOT EXISTS time_capsules (
   title TEXT NOT NULL,
   message TEXT NOT NULL,
   unlock_date TEXT NOT NULL,
-  year INTEGER NOT NULL DEFAULT 2027,
+  year INTEGER NOT NULL DEFAULT ${ACTIVE_YEAR},
   opened_at INTEGER,
   created_at INTEGER NOT NULL
 );

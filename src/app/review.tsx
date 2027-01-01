@@ -13,6 +13,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNav } from '../components/BottomNav';
 import { ProgressBar } from '../components/ProgressBar';
+import { ACTIVE_YEAR } from '../constants/config';
 import {
   CATEGORY_LABELS,
   CATEGORY_OPTIONS,
@@ -23,6 +24,7 @@ import {
 } from '../constants/theme';
 import {
   type CheckInWithResolution,
+  getCheckInDatesUpTo,
   getCheckInsInDateRange,
   getResolutions,
   updateResolutionStatus,
@@ -41,8 +43,14 @@ import {
   getQuarterDateRange,
   toLocalDateString,
 } from '../utils/date';
-
-const ACTIVE_YEAR = 2027;
+import {
+  CHECK_IN_STATUS_LABELS,
+  CHECK_IN_STATUS_OPTIONS,
+  computeAverageProgress,
+  formatNumber,
+} from '../utils/format';
+import { computeGracefulStreak } from '../utils/streak';
+import { refreshResolutionWidget } from '../widgets/updateResolutionWidget';
 
 type ReviewMode = 'MONTH' | 'QUARTER';
 type QuarterNumber = 1 | 2 | 3 | 4;
@@ -74,24 +82,6 @@ const QUARTER_RANGE_LABELS: Record<QuarterNumber, string> = {
   4: 'Okt – Des',
 };
 
-const CHECK_IN_STATUS_OPTIONS: readonly CheckInStatus[] = [
-  'ON_TRACK',
-  'SLOWING_DOWN',
-  'ADJUST_NEEDED',
-];
-
-const CHECK_IN_STATUS_LABELS: Record<CheckInStatus, string> = {
-  ON_TRACK: 'On Track',
-  SLOWING_DOWN: 'Melambat',
-  ADJUST_NEEDED: 'Sesuaikan',
-};
-
-interface GracefulStreakResult {
-  current: number;
-  longest: number;
-  graceGap: number | null;
-}
-
 interface CategorySummary {
   category: ResolutionCategory;
   totalCount: number;
@@ -109,63 +99,6 @@ interface ResolutionReviewItem {
   needsAttention: boolean;
   progressRatio: number;
   hasTarget: boolean;
-}
-
-function toDayNumber(dateStr: string): number {
-  const parts = dateStr.split('-').map(Number);
-  const year = parts[0] ?? 1970;
-  const month = parts[1] ?? 1;
-  const day = parts[2] ?? 1;
-  return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
-}
-
-function computeGracefulStreak(
-  dates: string[],
-  referenceDateStr: string
-): GracefulStreakResult {
-  const refDay = toDayNumber(referenceDateStr);
-  const uniqueDays = Array.from(
-    new Set(dates.map((dateStr) => toDayNumber(dateStr)))
-  )
-    .filter((day) => day <= refDay)
-    .sort((a, b) => a - b);
-
-  if (uniqueDays.length === 0) {
-    return { current: 0, longest: 0, graceGap: null };
-  }
-
-  let run = 1;
-  let longest = 1;
-
-  for (let i = 1; i < uniqueDays.length; i += 1) {
-    const prev = uniqueDays[i - 1];
-    const curr = uniqueDays[i];
-    if (prev === undefined || curr === undefined) {
-      continue;
-    }
-
-    if (curr - prev <= 2) {
-      run += 1;
-    } else {
-      run = 1;
-    }
-
-    if (run > longest) {
-      longest = run;
-    }
-  }
-
-  const lastDay = uniqueDays[uniqueDays.length - 1];
-  if (lastDay === undefined) {
-    return { current: 0, longest, graceGap: null };
-  }
-
-  const gapFromRef = refDay - lastDay;
-  if (gapFromRef >= 0 && gapFromRef <= 2) {
-    return { current: run, longest, graceGap: gapFromRef };
-  }
-
-  return { current: 0, longest, graceGap: null };
 }
 
 function getMomentumLabel(
@@ -191,13 +124,6 @@ function getMomentumLabel(
   return 'Pelan tapi jalan';
 }
 
-function formatNumber(value: number): string {
-  if (Number.isInteger(value)) {
-    return String(value);
-  }
-  return value.toFixed(1).replace(/\.0$/, '');
-}
-
 export default function ReviewScreen() {
   const colorScheme = useColorScheme();
   const colors = useMemo(() => getThemeColors(colorScheme), [colorScheme]);
@@ -217,6 +143,7 @@ export default function ReviewScreen() {
     useState<QuarterNumber>(initialQuarter);
   const [resolutions, setResolutions] = useState<Resolution[]>([]);
   const [checkIns, setCheckIns] = useState<CheckInWithResolution[]>([]);
+  const [streakDates, setStreakDates] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [mutatingId, setMutatingId] = useState<number | null>(null);
@@ -291,14 +218,19 @@ export default function ReviewScreen() {
 
       try {
         setErrorMessage(null);
-        const allResolutions = await getResolutions({ year: ACTIVE_YEAR });
-        const periodCheckIns = await getCheckInsInDateRange(
-          ACTIVE_YEAR,
-          periodInfo.range.startDate,
-          periodInfo.range.endDate
-        );
+        const [allResolutions, periodCheckIns, cumulativeDates] =
+          await Promise.all([
+            getResolutions({ year: ACTIVE_YEAR }),
+            getCheckInsInDateRange(
+              ACTIVE_YEAR,
+              periodInfo.range.startDate,
+              periodInfo.range.endDate
+            ),
+            getCheckInDatesUpTo(ACTIVE_YEAR, periodInfo.range.endDate),
+          ]);
         setResolutions(allResolutions);
         setCheckIns(periodCheckIns);
+        setStreakDates(cumulativeDates);
       } catch (error) {
         setErrorMessage(
           error instanceof Error
@@ -342,7 +274,9 @@ export default function ReviewScreen() {
       periodInfo.state === 'FUTURE'
         ? { current: 0, longest: 0, graceGap: null }
         : computeGracefulStreak(
-            checkIns.map((entry) => entry.checkInDate),
+            periodInfo.state === 'CURRENT'
+              ? streakDates
+              : checkIns.map((entry) => entry.checkInDate),
             referenceDate
           );
 
@@ -367,7 +301,7 @@ export default function ReviewScreen() {
         consistencyPercent
       ),
     };
-  }, [checkIns, periodInfo]);
+  }, [checkIns, periodInfo, streakDates]);
 
   const categorySummaries = useMemo<CategorySummary[]>(() => {
     const result: CategorySummary[] = [];
@@ -380,20 +314,7 @@ export default function ReviewScreen() {
         continue;
       }
 
-      const measurable = items.filter(
-        (item) => item.targetValue !== null && item.targetValue > 0
-      );
-      const avgProgress =
-        measurable.length > 0
-          ? Math.round(
-              (measurable.reduce((acc, item) => {
-                const ratio = item.currentValue / (item.targetValue as number);
-                return acc + Math.min(1, Math.max(0, ratio));
-              }, 0) /
-                measurable.length) *
-                100
-            )
-          : 0;
+      const { avgProgress, hasMeasurable } = computeAverageProgress(items);
 
       result.push({
         category,
@@ -404,7 +325,7 @@ export default function ReviewScreen() {
           (entry) => entry.resolutionCategory === category
         ).length,
         avgProgress,
-        hasMeasurable: measurable.length > 0,
+        hasMeasurable,
       });
     }
 
@@ -488,6 +409,7 @@ export default function ReviewScreen() {
         setErrorMessage(null);
         await updateResolutionStatus(resolutionId, nextStatus);
         await loadReviewData(false);
+        void refreshResolutionWidget();
       } catch (error) {
         setErrorMessage(
           error instanceof Error

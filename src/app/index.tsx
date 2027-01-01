@@ -1,4 +1,6 @@
 import { BottomNav } from '../components/BottomNav';
+import { ACTIVE_YEAR } from '../constants/config';
+import { computeAverageProgress } from '../utils/format';
 import { refreshResolutionWidget } from '../widgets/updateResolutionWidget';
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -11,7 +13,6 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Switch,
   Text,
@@ -47,16 +48,17 @@ import type {
   TrackerType,
 } from '../types/resolution';
 
-const ACTIVE_YEAR = 2027;
+function ListSeparator() {
+  return <View style={styles.separator} />;
+}
 
 export default function HomeScreen() {
   const colorScheme = useColorScheme();
   const colors = useMemo(() => getThemeColors(colorScheme), [colorScheme]);
-  const isDark = colorScheme === 'dark';
 
   const [resolutions, setResolutions] = useState<Resolution[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<
-    ResolutionCategory | 'ALL'
+    ResolutionCategory | 'ALL' | 'ARCHIVED'
   >('ALL');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -106,11 +108,20 @@ export default function HomeScreen() {
     }, [loadResolutions])
   );
 
+  const archivedCount = useMemo(
+    () => resolutions.filter((item) => item.status === 'ARCHIVED').length,
+    [resolutions]
+  );
+
   const filteredResolutions = useMemo(() => {
-    if (selectedCategory === 'ALL') {
-      return resolutions;
+    if (selectedCategory === 'ARCHIVED') {
+      return resolutions.filter((item) => item.status === 'ARCHIVED');
     }
-    return resolutions.filter((item) => item.category === selectedCategory);
+    const visible = resolutions.filter((item) => item.status !== 'ARCHIVED');
+    if (selectedCategory === 'ALL') {
+      return visible;
+    }
+    return visible.filter((item) => item.category === selectedCategory);
   }, [resolutions, selectedCategory]);
 
   const summary = useMemo(() => {
@@ -121,27 +132,13 @@ export default function HomeScreen() {
     const completedCount = visible.filter(
       (item) => item.status === 'COMPLETED'
     ).length;
-
-    const measurable = visible.filter(
-      (item) => item.targetValue !== null && item.targetValue > 0
-    );
-    const avgProgress =
-      measurable.length > 0
-        ? Math.round(
-            (measurable.reduce((acc, item) => {
-              const ratio = item.currentValue / (item.targetValue as number);
-              return acc + Math.min(1, Math.max(0, ratio));
-            }, 0) /
-              measurable.length) *
-              100
-          )
-        : 0;
+    const { avgProgress, hasMeasurable } = computeAverageProgress(visible);
 
     return {
       activeCount,
       completedCount,
       avgProgress,
-      hasMeasurable: measurable.length > 0,
+      hasMeasurable,
     };
   }, [resolutions]);
 
@@ -221,6 +218,7 @@ export default function HomeScreen() {
       setIsAddModalVisible(false);
       resetForm();
       await loadResolutions(false);
+      void refreshResolutionWidget();
     } catch (error) {
       setFormError(
         error instanceof Error ? error.message : 'Gagal menyimpan resolusi.'
@@ -256,6 +254,7 @@ export default function HomeScreen() {
           status: 'ON_TRACK',
         });
         await loadResolutions(false);
+        void refreshResolutionWidget();
       } catch (error) {
         setErrorMessage(
           error instanceof Error ? error.message : 'Gagal mencatat check-in.'
@@ -273,7 +272,9 @@ export default function HomeScreen() {
       try {
         setErrorMessage(null);
         await setResolutionPinned(resolution.id, !resolution.isPinnedToWidget);
+        setSelectedResolutionId(null);
         await loadResolutions(false);
+        void refreshResolutionWidget();
       } catch (error) {
         setErrorMessage(
           error instanceof Error ? error.message : 'Gagal mengubah status pin.'
@@ -293,6 +294,7 @@ export default function HomeScreen() {
         await updateResolutionStatus(resolution.id, nextStatus);
         setSelectedResolutionId(null);
         await loadResolutions(false);
+        void refreshResolutionWidget();
       } catch (error) {
         setErrorMessage(
           error instanceof Error ? error.message : 'Gagal memperbarui status.'
@@ -322,6 +324,7 @@ export default function HomeScreen() {
                   await deleteResolution(resolution.id);
                   setSelectedResolutionId(null);
                   await loadResolutions(false);
+                  void refreshResolutionWidget();
                 } catch (error) {
                   setErrorMessage(
                     error instanceof Error
@@ -454,6 +457,39 @@ export default function HomeScreen() {
             </Pressable>
           );
         })}
+
+        {archivedCount > 0 || selectedCategory === 'ARCHIVED' ? (
+          <Pressable
+            onPress={() => setSelectedCategory('ARCHIVED')}
+            style={[
+              styles.chip,
+              {
+                backgroundColor:
+                  selectedCategory === 'ARCHIVED'
+                    ? colors.accent
+                    : colors.surface,
+                borderColor:
+                  selectedCategory === 'ARCHIVED'
+                    ? colors.accent
+                    : colors.border,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                {
+                  color:
+                    selectedCategory === 'ARCHIVED'
+                      ? colors.accentText
+                      : colors.textSecondary,
+                },
+              ]}
+            >
+              Arsip ({archivedCount})
+            </Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
 
       {errorMessage ? (
@@ -496,6 +532,9 @@ export default function HomeScreen() {
                     params: { id: String(selected.id) },
                   });
                 }}
+                onLongPress={(selected) => {
+                  setSelectedResolutionId(selected.id);
+                }}
                 onQuickCheckIn={handleQuickCheckIn}
               />
             )}
@@ -509,34 +548,39 @@ export default function HomeScreen() {
               >
                 <Text style={[styles.emptyTitle, { color: colors.text }]}>
                   {selectedCategory === 'ALL'
-                    ? 'Belum ada resolusi 2027'
-                    : `Belum ada di ${CATEGORY_LABELS[selectedCategory]}`}
+                    ? `Belum ada resolusi ${ACTIVE_YEAR}`
+                    : selectedCategory === 'ARCHIVED'
+                      ? 'Belum ada resolusi di arsip'
+                      : `Belum ada di ${CATEGORY_LABELS[selectedCategory]}`}
                 </Text>
                 <Text
                   style={[styles.emptySubtitle, { color: colors.textSecondary }]}
                 >
-                  Mulai dari satu target kecil yang paling penting untuk tahun
-                  depan.
+                  {selectedCategory === 'ARCHIVED'
+                    ? 'Resolusi yang diarsipkan akan tersimpan di sini dan bisa diaktifkan kembali kapan saja.'
+                    : 'Mulai dari satu target kecil yang paling penting untuk tahun depan.'}
                 </Text>
-                <Pressable
-                  onPress={openAddModal}
-                  style={[
-                    styles.emptyButton,
-                    { backgroundColor: colors.accent },
-                  ]}
-                >
-                  <Text
+                {selectedCategory !== 'ARCHIVED' ? (
+                  <Pressable
+                    onPress={openAddModal}
                     style={[
-                      styles.emptyButtonText,
-                      { color: colors.accentText },
+                      styles.emptyButton,
+                      { backgroundColor: colors.accent },
                     ]}
                   >
-                    Tambah Resolusi
-                  </Text>
-                </Pressable>
+                    <Text
+                      style={[
+                        styles.emptyButtonText,
+                        { color: colors.accentText },
+                      ]}
+                    >
+                      Tambah Resolusi
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             }
-            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ItemSeparatorComponent={ListSeparator}
             contentContainerStyle={styles.listContent}
             refreshControl={
               <RefreshControl
@@ -983,6 +1027,28 @@ export default function HomeScreen() {
                     </Text>
                   </Pressable>
                 )}
+
+                {selectedResolution.status !== 'ARCHIVED' ? (
+                  <Pressable
+                    disabled={busyId === selectedResolution.id}
+                    onPress={() => {
+                      void handleChangeStatus(selectedResolution, 'ARCHIVED');
+                    }}
+                    style={[
+                      styles.actionButton,
+                      { backgroundColor: colors.background },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.actionButtonText,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      Arsipkan Resolusi
+                    </Text>
+                  </Pressable>
+                ) : null}
 
                 <Pressable
                   disabled={busyId === selectedResolution.id}

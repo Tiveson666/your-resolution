@@ -1,10 +1,12 @@
 import { Platform } from 'react-native';
 import { requestWidgetUpdate } from 'react-native-android-widget';
+import {
+  ACTIVE_YEAR,
+  WIDGET_MAX_ITEMS,
+  WIDGET_NAME,
+} from '../constants/config';
 import { getPinnedResolutionsForWidget } from '../db/resolutionRepo';
-import { ResolutionWidget } from './ResolutionWidget';
-
-const WIDGET_NAME = 'ResolutionWidget';
-const ACTIVE_YEAR = 2027;
+import { buildResolutionWidgetRepresentation } from './ResolutionWidget';
 
 export async function refreshResolutionWidget(): Promise<void> {
   if (Platform.OS !== 'android') {
@@ -12,11 +14,17 @@ export async function refreshResolutionWidget(): Promise<void> {
   }
 
   try {
-    const items = await getPinnedResolutionsForWidget(ACTIVE_YEAR, 3);
+    const items = await getPinnedResolutionsForWidget(
+      ACTIVE_YEAR,
+      WIDGET_MAX_ITEMS
+    );
     await requestWidgetUpdate({
       widgetName: WIDGET_NAME,
-      renderWidget: () => <ResolutionWidget resolutions={items} />,
+      renderWidget: () => buildResolutionWidgetRepresentation(items),
     });
-  } catch {
+  } catch (error) {
+    if (__DEV__) {
+      console.warn('Failed to refresh ResolutionWidget:', error);
+    }
   }
 }

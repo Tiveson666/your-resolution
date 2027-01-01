@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.tiveson.yourresolution",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -21,30 +22,31 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
+      "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-  "expo-router",
-  "expo-sqlite",
-  [
-    "react-native-android-widget",
-    {
-      "widgets": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "react-native-android-widget",
         {
-          "name": "ResolutionWidget",
-          "label": "yourRESOLUTION",
-          "description": "Pantau hingga 3 resolusi prioritas 2027 di layar utama.",
-          "minWidth": "250dp",
-          "minHeight": "110dp",
-          "targetCellWidth": 4,
-          "targetCellHeight": 2,
-          "updatePeriodMillis": 1800000
+          "widgets": [
+            {
+              "name": "ResolutionWidget",
+              "label": "yourRESOLUTION",
+              "description": "Pantau hingga 3 resolusi prioritas 2027 di layar utama.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
         }
       ]
-    }
-  ]
-],
+    ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true

@@ -44,51 +44,23 @@ import type {
   CheckIn,
   CheckInStatus,
   Milestone,
-  Resolution,
   ResolutionStatus,
   ResolutionWithDetails,
 } from '../../types/resolution';
 import { formatShortDate, getMonthDateRange } from '../../utils/date';
-
-const CHECK_IN_STATUS_OPTIONS: readonly CheckInStatus[] = [
-  'ON_TRACK',
-  'SLOWING_DOWN',
-  'ADJUST_NEEDED',
-];
-
-const CHECK_IN_STATUS_LABELS: Record<CheckInStatus, string> = {
-  ON_TRACK: 'On Track',
-  SLOWING_DOWN: 'Melambat',
-  ADJUST_NEEDED: 'Sesuaikan',
-};
+import {
+  CHECK_IN_STATUS_LABELS,
+  CHECK_IN_STATUS_OPTIONS,
+  formatNumber,
+  getProgressLabel,
+  getProgressRatio,
+} from '../../utils/format';
 
 const QUICK_STATUS_OPTIONS: readonly ResolutionStatus[] = [
   'ACTIVE',
   'PAUSED',
   'COMPLETED',
 ];
-
-function formatNumber(value: number): string {
-  if (Number.isInteger(value)) {
-    return String(value);
-  }
-  return value.toFixed(1).replace(/\.0$/, '');
-}
-
-function getProgressLabel(resolution: Resolution): string {
-  const unitSuffix = resolution.unit ? ` ${resolution.unit}` : '';
-  const currentText = formatNumber(resolution.currentValue);
-
-  if (resolution.targetValue !== null && resolution.targetValue > 0) {
-    return `${currentText} / ${formatNumber(resolution.targetValue)}${unitSuffix}`;
-  }
-
-  if (resolution.trackerType === 'MILESTONE') {
-    return `${currentText} tahap selesai`;
-  }
-
-  return `${currentText}${unitSuffix || ' kali'}`;
-}
 
 export default function ResolutionDetailScreen() {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
@@ -196,6 +168,7 @@ export default function ResolutionDetailScreen() {
         !details.resolution.isPinnedToWidget
       );
       await loadDetails(false);
+      void refreshResolutionWidget();
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Gagal mengubah pin.'
@@ -216,6 +189,7 @@ export default function ResolutionDetailScreen() {
         setErrorMessage(null);
         await updateResolutionStatus(details.resolution.id, nextStatus);
         await loadDetails(false);
+        void refreshResolutionWidget();
       } catch (error) {
         setErrorMessage(
           error instanceof Error ? error.message : 'Gagal mengubah status.'
@@ -244,6 +218,7 @@ export default function ResolutionDetailScreen() {
       await addMilestone(details.resolution.id, trimmed);
       setMilestoneInput('');
       await loadDetails(false);
+      void refreshResolutionWidget();
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Gagal menambahkan tahap.'
@@ -264,6 +239,7 @@ export default function ResolutionDetailScreen() {
         setErrorMessage(null);
         await toggleMilestone(milestone.id, !milestone.isCompleted);
         await loadDetails(false);
+        void refreshResolutionWidget();
       } catch (error) {
         setErrorMessage(
           error instanceof Error ? error.message : 'Gagal memperbarui tahap.'
@@ -293,6 +269,7 @@ export default function ResolutionDetailScreen() {
                 setErrorMessage(null);
                 await deleteMilestone(milestone.id);
                 await loadDetails(false);
+                void refreshResolutionWidget();
               } catch (error) {
                 setErrorMessage(
                   error instanceof Error
@@ -352,6 +329,7 @@ export default function ResolutionDetailScreen() {
       }
       setCheckInStatus('ON_TRACK');
       await loadDetails(false);
+      void refreshResolutionWidget();
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Gagal menyimpan check-in.'
@@ -382,6 +360,7 @@ export default function ResolutionDetailScreen() {
                   setErrorMessage(null);
                   await deleteCheckIn(entry.id);
                   await loadDetails(false);
+                  void refreshResolutionWidget();
                 } catch (error) {
                   setErrorMessage(
                     error instanceof Error
@@ -456,6 +435,7 @@ export default function ResolutionDetailScreen() {
       });
       setIsEditVisible(false);
       await loadDetails(false);
+      void refreshResolutionWidget();
     } catch (error) {
       setEditError(
         error instanceof Error ? error.message : 'Gagal memperbarui resolusi.'
@@ -483,6 +463,7 @@ export default function ResolutionDetailScreen() {
               setMutating(true);
               try {
                 await deleteResolution(details.resolution.id);
+                void refreshResolutionWidget();
                 router.replace('/');
               } catch (error) {
                 setErrorMessage(
@@ -538,12 +519,7 @@ export default function ResolutionDetailScreen() {
   }
 
   const { resolution, milestones, checkIns } = details;
-  const hasTarget =
-    resolution.targetValue !== null && resolution.targetValue > 0;
-  const ratio = hasTarget
-    ? resolution.currentValue / (resolution.targetValue as number)
-    : 0;
-  const percent = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
+  const { hasTarget, ratio, percent } = getProgressRatio(resolution);
   const completedMilestones = milestones.filter((item) => item.isCompleted).length;
   const isMilestoneType = resolution.trackerType === 'MILESTONE';
 
@@ -1151,22 +1127,52 @@ export default function ResolutionDetailScreen() {
             )}
           </View>
 
-          <Pressable
-            disabled={mutating}
-            onPress={handleDeleteResolution}
-            style={[
-              styles.dangerButton,
-              {
-                borderColor: colors.danger,
-                backgroundColor: colors.surface,
-                opacity: mutating ? 0.55 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.dangerButtonText, { color: colors.danger }]}>
-              Hapus Resolusi
-            </Text>
-          </Pressable>
+          <View style={styles.footerActions}>
+            <Pressable
+              disabled={mutating}
+              onPress={() => {
+                void handleChangeStatus(
+                  resolution.status === 'ARCHIVED' ? 'ACTIVE' : 'ARCHIVED'
+                );
+              }}
+              style={[
+                styles.archiveButton,
+                {
+                  borderColor: colors.border,
+                  backgroundColor: colors.surface,
+                  opacity: mutating ? 0.55 : 1,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.archiveButtonText,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                {resolution.status === 'ARCHIVED'
+                  ? 'Pulihkan dari Arsip'
+                  : 'Arsipkan Resolusi'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              disabled={mutating}
+              onPress={handleDeleteResolution}
+              style={[
+                styles.dangerButton,
+                {
+                  borderColor: colors.danger,
+                  backgroundColor: colors.surface,
+                  opacity: mutating ? 0.55 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.dangerButtonText, { color: colors.danger }]}>
+                Hapus Resolusi
+              </Text>
+            </Pressable>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -1618,6 +1624,19 @@ const styles = StyleSheet.create({
   checkInNote: {
     fontSize: 13,
     lineHeight: 18,
+  },
+  footerActions: {
+    gap: Spacing.sm,
+  },
+  archiveButton: {
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  archiveButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   dangerButton: {
     borderWidth: 1,

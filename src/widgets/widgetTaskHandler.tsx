@@ -1,9 +1,11 @@
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
+import {
+  ACTIVE_YEAR,
+  WIDGET_MAX_ITEMS,
+  WIDGET_NAME,
+} from '../constants/config';
 import { getPinnedResolutionsForWidget } from '../db/resolutionRepo';
-import { ResolutionWidget } from './ResolutionWidget';
-
-const WIDGET_NAME = 'ResolutionWidget';
-const ACTIVE_YEAR = 2027;
+import { buildResolutionWidgetRepresentation } from './ResolutionWidget';
 
 export async function widgetTaskHandler(
   props: WidgetTaskHandlerProps
@@ -17,10 +19,16 @@ export async function widgetTaskHandler(
     case 'WIDGET_UPDATE':
     case 'WIDGET_RESIZED': {
       try {
-        const items = await getPinnedResolutionsForWidget(ACTIVE_YEAR, 3);
-        props.renderWidget(<ResolutionWidget resolutions={items} />);
-      } catch {
-        props.renderWidget(<ResolutionWidget resolutions={[]} />);
+        const items = await getPinnedResolutionsForWidget(
+          ACTIVE_YEAR,
+          WIDGET_MAX_ITEMS
+        );
+        props.renderWidget(buildResolutionWidgetRepresentation(items));
+      } catch (error) {
+        if (__DEV__) {
+          console.warn('Failed to render ResolutionWidget:', error);
+        }
+        props.renderWidget(buildResolutionWidgetRepresentation([]));
       }
       break;
     }

@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { Platform } from 'react-native';
 import {
   CREATE_TABLES_SQL,
   CREATE_TIME_CAPSULES_SQL,
@@ -40,6 +41,23 @@ export function getDatabase(): Promise<SQLite.SQLiteDatabase> {
     });
   }
   return dbPromise;
+}
+
+/**
+ * Uses an exclusive transaction on native platforms to prevent interleaving
+ * with concurrent async queries (e.g., rapid taps or widget background tasks).
+ */
+export async function runInTransaction(
+  db: SQLite.SQLiteDatabase,
+  task: (txn: SQLite.SQLiteDatabase) => Promise<void>
+): Promise<void> {
+  if (Platform.OS === 'web') {
+    await db.withTransactionAsync(() => task(db));
+    return;
+  }
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await task(txn);
+  });
 }
 
 export async function closeDatabase(): Promise<void> {

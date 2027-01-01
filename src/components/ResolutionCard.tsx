@@ -8,51 +8,28 @@ import {
   type ThemeColors,
 } from '../constants/theme';
 import type { Resolution } from '../types/resolution';
+import { getProgressLabel, getProgressRatio } from '../utils/format';
 import { ProgressBar } from './ProgressBar';
 
 interface ResolutionCardProps {
   resolution: Resolution;
   colors: ThemeColors;
   onPress: (resolution: Resolution) => void;
+  onLongPress?: (resolution: Resolution) => void;
   onQuickCheckIn?: (resolution: Resolution) => void;
   busy?: boolean;
-}
-
-function formatNumber(value: number): string {
-  if (Number.isInteger(value)) {
-    return String(value);
-  }
-  return value.toFixed(1).replace(/\.0$/, '');
-}
-
-function getProgressLabel(resolution: Resolution): string {
-  const unitSuffix = resolution.unit ? ` ${resolution.unit}` : '';
-  const currentText = formatNumber(resolution.currentValue);
-
-  if (resolution.targetValue !== null && resolution.targetValue > 0) {
-    return `${currentText} / ${formatNumber(resolution.targetValue)}${unitSuffix}`;
-  }
-
-  if (resolution.trackerType === 'MILESTONE') {
-    return `${currentText} tahap selesai`;
-  }
-
-  return `${currentText}${unitSuffix || ' kali'}`;
 }
 
 export function ResolutionCard({
   resolution,
   colors,
   onPress,
+  onLongPress,
   onQuickCheckIn,
   busy = false,
 }: ResolutionCardProps) {
-  const hasTarget =
-    resolution.targetValue !== null && resolution.targetValue > 0;
-  const ratio = hasTarget
-    ? resolution.currentValue / (resolution.targetValue as number)
-    : 0;
-  const clampedPercent = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
+  const { hasTarget, ratio, percent: clampedPercent } =
+    getProgressRatio(resolution);
   const canQuickCheckIn =
     Boolean(onQuickCheckIn) &&
     resolution.status === 'ACTIVE' &&
@@ -68,6 +45,7 @@ export function ResolutionCard({
   return (
     <Pressable
       onPress={() => onPress(resolution)}
+      onLongPress={onLongPress ? () => onLongPress(resolution) : undefined}
       style={({ pressed }) => [
         styles.card,
         {
@@ -153,7 +131,7 @@ export function ResolutionCard({
 
       <View style={styles.footerRow}>
         <Text style={[styles.hintText, { color: colors.textMuted }]}>
-          Ketuk untuk opsi
+          {onLongPress ? 'Ketuk detail · Tahan opsi' : 'Ketuk untuk detail'}
         </Text>
 
         {canQuickCheckIn ? (

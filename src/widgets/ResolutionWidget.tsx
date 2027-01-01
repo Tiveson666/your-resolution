@@ -1,39 +1,21 @@
+import type { ColorSchemeName } from 'react-native';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
+import { ACTIVE_YEAR, WIDGET_MAX_ITEMS } from '../constants/config';
+import { getThemeColors } from '../constants/theme';
 import type { Resolution } from '../types/resolution';
+import { formatWidgetProgress } from '../utils/format';
 
 interface ResolutionWidgetProps {
   resolutions: Resolution[];
+  colorScheme?: ColorSchemeName;
 }
 
-function formatNumber(value: number): string {
-  if (Number.isInteger(value)) {
-    return String(value);
-  }
-  return value.toFixed(1).replace(/\.0$/, '');
-}
-
-function formatProgress(resolution: Resolution): string {
-  const unitSuffix = resolution.unit ? ` ${resolution.unit}` : '';
-  const currentText = formatNumber(resolution.currentValue);
-
-  if (resolution.targetValue !== null && resolution.targetValue > 0) {
-    const ratio = Math.min(
-      1,
-      Math.max(0, resolution.currentValue / resolution.targetValue)
-    );
-    const percent = Math.round(ratio * 100);
-    return `${currentText}/${formatNumber(resolution.targetValue)}${unitSuffix} · ${percent}%`;
-  }
-
-  if (resolution.trackerType === 'MILESTONE') {
-    return `${currentText} tahap selesai`;
-  }
-
-  return `${currentText}${unitSuffix || ' kali'}`;
-}
-
-export function ResolutionWidget({ resolutions }: ResolutionWidgetProps) {
-  const items = resolutions.slice(0, 3);
+export function ResolutionWidget({
+  resolutions,
+  colorScheme = 'dark',
+}: ResolutionWidgetProps) {
+  const items = resolutions.slice(0, WIDGET_MAX_ITEMS);
+  const colors = getThemeColors(colorScheme);
 
   return (
     <FlexWidget
@@ -43,7 +25,7 @@ export function ResolutionWidget({ resolutions }: ResolutionWidgetProps) {
         width: 'match_parent',
         flexDirection: 'column',
         justifyContent: 'flex-start',
-        backgroundColor: '#171719',
+        backgroundColor: colors.surface as `#${string}`,
         borderRadius: 16,
         padding: 14,
       }}
@@ -62,15 +44,15 @@ export function ResolutionWidget({ resolutions }: ResolutionWidgetProps) {
           style={{
             fontSize: 13,
             fontWeight: '700',
-            color: '#F4F4F2',
+            color: colors.text as `#${string}`,
           }}
         />
         <TextWidget
-          text="2027"
+          text={String(ACTIVE_YEAR)}
           style={{
             fontSize: 11,
             fontWeight: '600',
-            color: '#3BA385',
+            color: colors.progressFill as `#${string}`,
           }}
         />
       </FlexWidget>
@@ -89,7 +71,7 @@ export function ResolutionWidget({ resolutions }: ResolutionWidgetProps) {
             style={{
               fontSize: 12,
               fontWeight: '600',
-              color: '#F4F4F2',
+              color: colors.text as `#${string}`,
             }}
           />
           <FlexWidget style={{ height: 4 }} />
@@ -97,7 +79,7 @@ export function ResolutionWidget({ resolutions }: ResolutionWidgetProps) {
             text="Buka aplikasi lalu aktifkan Pin pada target utama."
             style={{
               fontSize: 11,
-              color: '#A3A39D',
+              color: colors.textSecondary as `#${string}`,
             }}
           />
         </FlexWidget>
@@ -114,7 +96,7 @@ export function ResolutionWidget({ resolutions }: ResolutionWidgetProps) {
               style={{
                 width: 'match_parent',
                 flexDirection: 'column',
-                backgroundColor: '#222226',
+                backgroundColor: colors.surfaceMuted as `#${string}`,
                 borderRadius: 10,
                 paddingHorizontal: 10,
                 paddingVertical: 6,
@@ -128,16 +110,16 @@ export function ResolutionWidget({ resolutions }: ResolutionWidgetProps) {
                 style={{
                   fontSize: 12,
                   fontWeight: '600',
-                  color: '#F4F4F2',
+                  color: colors.text as `#${string}`,
                 }}
               />
               <TextWidget
-                text={formatProgress(item)}
+                text={formatWidgetProgress(item)}
                 maxLines={1}
                 truncate="END"
                 style={{
                   fontSize: 11,
-                  color: '#3BA385',
+                  color: colors.progressFill as `#${string}`,
                 }}
               />
             </FlexWidget>
@@ -146,4 +128,11 @@ export function ResolutionWidget({ resolutions }: ResolutionWidgetProps) {
       )}
     </FlexWidget>
   );
+}
+
+export function buildResolutionWidgetRepresentation(resolutions: Resolution[]) {
+  return {
+    light: <ResolutionWidget resolutions={resolutions} colorScheme="light" />,
+    dark: <ResolutionWidget resolutions={resolutions} colorScheme="dark" />,
+  };
 }

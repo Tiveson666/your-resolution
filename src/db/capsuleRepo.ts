@@ -1,6 +1,9 @@
-import { getDatabase } from './database';
+import { ACTIVE_YEAR } from '../constants/config';
+import { getDatabase, runInTransaction } from './database';
 import type { TimeCapsule, TimeCapsuleRow } from '../types/resolution';
-import { getTodayDateString } from '../utils/date';
+import { getTodayDateString, isValidIsoDate } from '../utils/date';
+
+export { isValidIsoDate };
 
 export interface CreateTimeCapsuleInput {
   title: string;
@@ -21,35 +24,22 @@ function mapTimeCapsule(row: TimeCapsuleRow): TimeCapsule {
   };
 }
 
-export function isValidIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const parts = value.split('-').map(Number);
-  const year = parts[0] ?? 0;
-  const month = parts[1] ?? 0;
-  const day = parts[2] ?? 0;
-
-  if (month < 1 || month > 12 || day < 1 || day > 31) {
-    return false;
-  }
-
-  const checkDate = new Date(year, month - 1, day);
-  return (
-    checkDate.getFullYear() === year &&
-    checkDate.getMonth() === month - 1 &&
-    checkDate.getDate() === day
-  );
-}
-
-export async function getTimeCapsules(year = 2027): Promise<TimeCapsule[]> {
+export async function getTimeCapsules(year?: number): Promise<TimeCapsule[]> {
   const db = await getDatabase();
+
+  if (year !== undefined) {
+    const rows = await db.getAllAsync<TimeCapsuleRow>(
+      `SELECT * FROM time_capsules
+       WHERE year = ?
+       ORDER BY unlock_date ASC, created_at DESC;`,
+      [year]
+    );
+    return rows.map(mapTimeCapsule);
+  }
+
   const rows = await db.getAllAsync<TimeCapsuleRow>(
     `SELECT * FROM time_capsules
-     WHERE year = ?
-     ORDER BY unlock_date ASC, created_at DESC;`,
-    [year]
+     ORDER BY unlock_date ASC, created_at DESC;`
   );
 
   return rows.map(mapTimeCapsule);
@@ -74,6 +64,7 @@ export async function createTimeCapsule(
     throw new Error('Format tanggal buka harus YYYY-MM-DD yang valid.');
   }
 
+  const derivedYear = Number(trimmedDate.slice(0, 4)) || ACTIVE_YEAR;
   const db = await getDatabase();
   const now = Date.now();
 
@@ -86,7 +77,7 @@ export async function createTimeCapsule(
       opened_at,
       created_at
     ) VALUES (?, ?, ?, ?, NULL, ?);`,
-    [trimmedTitle, trimmedMessage, trimmedDate, input.year ?? 2027, now]
+    [trimmedTitle, trimmedMessage, trimmedDate, input.year ?? derivedYear, now]
   );
 
   return result.lastInsertRowId;
@@ -100,8 +91,8 @@ export async function openTimeCapsule(
   const now = Date.now();
   let openedCapsule: TimeCapsule | null = null;
 
-  await db.withTransactionAsync(async () => {
-    const existing = await db.getFirstAsync<TimeCapsuleRow>(
+  await runInTransaction(db, async (txn) => {
+    const existing = await txn.getFirstAsync<TimeCapsuleRow>(
       'SELECT * FROM time_capsules WHERE id = ? LIMIT 1;',
       [id]
     );
@@ -115,7 +106,7 @@ export async function openTimeCapsule(
     }
 
     if (existing.opened_at === null) {
-      await db.runAsync(
+      await txn.runAsync(
         'UPDATE time_capsules SET opened_at = COALESCE(opened_at, ?) WHERE id = ?;',
         [now, id]
       );

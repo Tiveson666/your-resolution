@@ -17,6 +17,7 @@ import {
 import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNav } from '../components/BottomNav';
+import { ACTIVE_YEAR } from '../constants/config';
 import { getThemeColors, Radius, Spacing } from '../constants/theme';
 import {
   createTimeCapsule,
@@ -28,11 +29,10 @@ import {
 import type { TimeCapsule } from '../types/resolution';
 import {
   formatShortDate,
+  getDaysUntil,
   getTodayDateString,
   toLocalDateString,
 } from '../utils/date';
-
-const ACTIVE_YEAR = 2027;
 
 type UnlockPreset = 'Q1' | 'MID_YEAR' | 'YEAR_END' | 'CUSTOM';
 type CapsuleState = 'LOCKED' | 'READY' | 'OPENED';
@@ -44,9 +44,9 @@ interface PresetOption {
 }
 
 const PRESET_OPTIONS: readonly PresetOption[] = [
-  { key: 'Q1', label: 'Akhir Q1', dateValue: '2027-03-31' },
-  { key: 'MID_YEAR', label: 'Tengah Tahun', dateValue: '2027-06-30' },
-  { key: 'YEAR_END', label: 'Akhir 2027', dateValue: '2027-12-31' },
+  { key: 'Q1', label: 'Akhir Q1', dateValue: `${ACTIVE_YEAR}-03-31` },
+  { key: 'MID_YEAR', label: 'Tengah Tahun', dateValue: `${ACTIVE_YEAR}-06-30` },
+  { key: 'YEAR_END', label: `Akhir ${ACTIVE_YEAR}`, dateValue: `${ACTIVE_YEAR}-12-31` },
   { key: 'CUSTOM', label: 'Custom', dateValue: null },
 ];
 
@@ -55,18 +55,6 @@ const STATE_LABELS: Record<CapsuleState, string> = {
   READY: 'Siap Dibuka',
   OPENED: 'Terbuka',
 };
-
-function toDayNumber(dateStr: string): number {
-  const parts = dateStr.split('-').map(Number);
-  const year = parts[0] ?? 1970;
-  const month = parts[1] ?? 1;
-  const day = parts[2] ?? 1;
-  return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
-}
-
-function getDaysUntil(targetDateStr: string, todayStr: string): number {
-  return Math.max(0, toDayNumber(targetDateStr) - toDayNumber(todayStr));
-}
 
 function getCapsuleState(capsule: TimeCapsule, todayStr: string): CapsuleState {
   if (todayStr < capsule.unlockDate) {
@@ -97,7 +85,7 @@ export default function CapsuleScreen() {
   const [titleInput, setTitleInput] = useState('');
   const [messageInput, setMessageInput] = useState('');
   const [preset, setPreset] = useState<UnlockPreset>('YEAR_END');
-  const [customDateInput, setCustomDateInput] = useState('2027-06-30');
+  const [customDateInput, setCustomDateInput] = useState(`${ACTIVE_YEAR}-06-30`);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -111,7 +99,7 @@ export default function CapsuleScreen() {
     try {
       setErrorMessage(null);
       setTodayStr(getTodayDateString());
-      const rows = await getTimeCapsules(ACTIVE_YEAR);
+      const rows = await getTimeCapsules();
       setCapsules(rows);
     } catch (error) {
       setErrorMessage(
@@ -160,7 +148,7 @@ export default function CapsuleScreen() {
     setTitleInput('');
     setMessageInput('');
     setPreset('YEAR_END');
-    setCustomDateInput('2027-06-30');
+    setCustomDateInput(`${ACTIVE_YEAR}-06-30`);
     setFormError(null);
   }, []);
 
@@ -199,11 +187,12 @@ export default function CapsuleScreen() {
     setFormError(null);
 
     try {
+      const parsedYear = Number(selectedUnlockDate.slice(0, 4)) || ACTIVE_YEAR;
       await createTimeCapsule({
         title: trimmedTitle,
         message: trimmedMessage,
         unlockDate: selectedUnlockDate,
-        year: ACTIVE_YEAR,
+        year: parsedYear,
       });
       setIsAddModalVisible(false);
       resetForm();
@@ -268,9 +257,9 @@ export default function CapsuleScreen() {
                 try {
                   setErrorMessage(null);
                   await deleteTimeCapsule(capsule.id);
-                  if (activeCapsule?.id === capsule.id) {
-                    setActiveCapsule(null);
-                  }
+                  setActiveCapsule((prev) =>
+                    prev?.id === capsule.id ? null : prev
+                  );
                   await loadCapsules(false);
                 } catch (error) {
                   setErrorMessage(
@@ -287,7 +276,7 @@ export default function CapsuleScreen() {
         ]
       );
     },
-    [activeCapsule?.id, busyId, loadCapsules]
+    [busyId, loadCapsules]
   );
 
   const renderCapsuleCard = (capsule: TimeCapsule) => {
@@ -538,7 +527,7 @@ export default function CapsuleScreen() {
                   ]}
                 >
                   Tulis harapan, pesan jujur, atau pengingat singkat yang baru
-                  bisa dibuka di pertengahan atau akhir 2027.
+                  bisa dibuka di pertengahan atau akhir {ACTIVE_YEAR}.
                 </Text>
                 <Pressable
                   onPress={openAddModal}
@@ -696,7 +685,7 @@ export default function CapsuleScreen() {
                 <TextInput
                   value={titleInput}
                   onChangeText={setTitleInput}
-                  placeholder="Contoh: Untuk gua di akhir 2027"
+                  placeholder={`Contoh: Untuk gua di akhir ${ACTIVE_YEAR}`}
                   placeholderTextColor={colors.textMuted}
                   style={[
                     styles.input,
@@ -774,22 +763,36 @@ export default function CapsuleScreen() {
                 </View>
 
                 {preset === 'CUSTOM' ? (
-                  <TextInput
-                    value={customDateInput}
-                    onChangeText={setCustomDateInput}
-                    placeholder="YYYY-MM-DD (contoh: 2027-08-17)"
-                    placeholderTextColor={colors.textMuted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={[
-                      styles.input,
-                      {
-                        color: colors.text,
-                        backgroundColor: colors.background,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  />
+                  <>
+                    <TextInput
+                      value={customDateInput}
+                      onChangeText={setCustomDateInput}
+                      placeholder={`YYYY-MM-DD (contoh: ${ACTIVE_YEAR}-08-17)`}
+                      placeholderTextColor={colors.textMuted}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      style={[
+                        styles.input,
+                        {
+                          color: colors.text,
+                          backgroundColor: colors.background,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    />
+                    {isValidIsoDate(selectedUnlockDate) &&
+                    selectedUnlockDate <= todayStr ? (
+                      <Text
+                        style={[
+                          styles.helperText,
+                          { color: colors.statusPaused },
+                        ]}
+                      >
+                        Tanggal ini sudah tiba atau lewat — kapsul akan langsung
+                        siap dibuka setelah disimpan.
+                      </Text>
+                    ) : null}
+                  </>
                 ) : (
                   <Text
                     style={[styles.helperText, { color: colors.textSecondary }]}

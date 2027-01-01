@@ -22,6 +22,40 @@ function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
 
+export function isValidIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const parts = value.split('-').map(Number);
+  const year = parts[0] ?? 0;
+  const month = parts[1] ?? 0;
+  const day = parts[2] ?? 0;
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+
+  const checkDate = new Date(year, month - 1, day);
+  return (
+    checkDate.getFullYear() === year &&
+    checkDate.getMonth() === month - 1 &&
+    checkDate.getDate() === day
+  );
+}
+
+export function toDayNumber(dateStr: string): number {
+  const parts = dateStr.split('-').map(Number);
+  const year = parts[0] ?? 1970;
+  const month = parts[1] ?? 1;
+  const day = parts[2] ?? 1;
+  return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+}
+
+export function getDaysUntil(targetDateStr: string, todayStr: string): number {
+  return Math.max(0, toDayNumber(targetDateStr) - toDayNumber(todayStr));
+}
+
 export function toLocalDateString(date: Date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
