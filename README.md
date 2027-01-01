@@ -11,7 +11,25 @@ Aplikasi mobile *offline-first* untuk mencatat, memecah, mengevaluasi, dan mengu
 ![React Native](https://img.shields.io/badge/React%20Native-TypeScript-3178C6?style=flat-square&logo=react&logoColor=white)
 ![SQLite](https://img.shields.io/badge/Database-SQLite%20(Offline--First)-1F6F5B?style=flat-square&logo=sqlite&logoColor=white)
 
+[![Download APK](https://img.shields.io/badge/Download-APK%20v1.0.0-1F6F5B?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Tiveson666/your-resolution/releases)
+
 </div>
+
+---
+
+## Download APK (Android)
+
+Aplikasi ini bisa langsung dipasang di HP Android **tanpa Expo Go** atau server lokal (100% *offline-first*).
+
+* **GitHub Releases (disarankan, link permanen):** [github.com/Tiveson666/your-resolution/releases](https://github.com/Tiveson666/your-resolution/releases) (tag `v1.0.0`)
+* **Download langsung dari Expo Build (`v1.0.0`, berlaku s.d. 15 Jan 2027):** [yourRESOLUTION-v1.0.0.apk](https://expo.dev/artifacts/eas/pYg7WAViAmBrTbcbd8ADlTKVvI9rwfAOnAbX7dG3NrY.apk)
+
+**Cara instal:**
+1. Unduh file `.apk` dari salah satu tautan di atas.
+2. Buka file APK di HP Android; jika diminta, izinkan **Instal dari sumber tidak dikenal** (*Install unknown apps*) untuk browser/file manager kamu.
+3. Selesai — buka **yourRESOLUTION**, dan opsional tambahkan widget **yourRESOLUTION** ke layar utama.
+
+> **Catatan keamanan:** Karena aplikasi dipasang di luar Google Play Store, Android / Google Play Protect mungkin menampilkan peringatan standar aplikasi dari sumber eksternal. Pilih tetap instal bila kamu mengunduh dari repositori resmi ini.
 
 ---
 
