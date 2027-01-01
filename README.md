@@ -196,7 +196,7 @@ npx tsc --noEmit
 - [x] Fitur **Time Capsule** (migrasi database v2)
 - [x] Konfigurasi **EAS Build** & **Android Home Screen Widget** (`ResolutionWidget`)
 - [x] Kustomisasi ikon aplikasi (adaptive, monochrome, favicon) & *splash screen* adaptif (light/dark)
-- [ ] Rilis APK *preview standalone*
+- [x] Rilis APK *preview standalone*
 - [ ] Pengingat check-in ringan lokal (`expo-notifications`)
 - [ ] Bagian **"Hal yang Ditinggalkan di 2026"** (*anti-resolution*)
 - [ ] **Year-in-Review** (*Wrapped-style*) untuk akhir tahun 2027
